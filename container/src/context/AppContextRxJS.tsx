@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, ReactNode } from "react";
 import { User, Product, globalStore } from "@microfrontend-ecommerce/shared";
-import { useCart, useAuth, useProducts } from "../hooks/useRxJSStore";
+import { useCart, useAuth, useProducts, useWishlist } from "../hooks/useRxJSStore";
 
 // Extend window interface
 declare global {
@@ -15,6 +15,7 @@ interface AppState {
   user: User | null;
   cart: any[];
   cartCount: number;
+  wishlistCount: number;
   products: Product[];
   loading: boolean;
   error: string | null;
@@ -68,6 +69,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     error: productsError,
   } = useProducts();
 
+  const { wishlistCount } = useWishlist();
+
   // Combine loading and error states
   const loading = cartLoading || authLoading || productsLoading;
   const error = cartError || authError || productsError;
@@ -78,6 +81,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     user,
     cart,
     cartCount,
+    wishlistCount,
     products,
     loading,
     error,

@@ -1,18 +1,32 @@
-import { BehaviorSubject, Observable, map, distinctUntilChanged } from "rxjs";
+import {
+  BehaviorSubject,
+  Observable,
+  Subject,
+  distinctUntilChanged,
+  map,
+} from "rxjs";
 import { CartItem, Product, User } from "../types";
 
 // Global state interface
 export interface GlobalState {
   cart: CartItem[];
+  wishlist: number[];
   user: User | null;
   products: Product[];
   loading: boolean;
   error: string | null;
 }
 
+export interface WishlistChangeEvent {
+  product: Product;
+  isInWishlist: boolean;
+  wishlistCount: number;
+}
+
 // Initial state
 const initialState: GlobalState = {
   cart: [],
+  wishlist: [],
   user: null,
   products: [],
   loading: false,
@@ -25,6 +39,7 @@ export type GlobalAction =
   | { type: "SET_ERROR"; payload: string | null }
   | { type: "SET_USER"; payload: User | null }
   | { type: "SET_PRODUCTS"; payload: Product[] }
+  | { type: "SET_WISHLIST"; payload: number[] }
   | { type: "ADD_TO_CART"; payload: { product: Product; quantity: number } }
   | { type: "REMOVE_FROM_CART"; payload: number }
   | {
@@ -51,6 +66,9 @@ const globalReducer = (
 
     case "SET_PRODUCTS":
       return { ...state, products: action.payload };
+
+    case "SET_WISHLIST":
+      return { ...state, wishlist: action.payload };
 
     case "ADD_TO_CART": {
       const existingIndex = state.cart.findIndex(
@@ -113,6 +131,7 @@ const globalReducer = (
 export class GlobalStore {
   private static instance: GlobalStore;
   private state$ = new BehaviorSubject<GlobalState>(initialState);
+  private wishlistChanges$ = new Subject<WishlistChangeEvent>();
   private storageKey = "microfrontend-global-state";
 
   protected constructor() {
@@ -135,6 +154,11 @@ export class GlobalStore {
   // Get observable state stream
   getState$(): Observable<GlobalState> {
     return this.state$.asObservable();
+  }
+
+  // Get observable wishlist change stream
+  getWishlistChanges$(): Observable<WishlistChangeEvent> {
+    return this.wishlistChanges$.asObservable();
   }
 
   // Get specific slice of state
@@ -189,6 +213,58 @@ export class GlobalStore {
     this.dispatch({ type: "SET_PRODUCTS", payload: products });
   }
 
+  // Convenience methods for wishlist operations
+  setWishlist(wishlist: number[]): void {
+    this.dispatch({ type: "SET_WISHLIST", payload: wishlist });
+  }
+
+  isInWishlist(productId: number): boolean {
+    return this.getState().wishlist.indexOf(productId) !== -1;
+  }
+
+  addToWishlist(product: Product): void {
+    const currentState = this.getState();
+    if (currentState.wishlist.indexOf(product.id) !== -1) {
+      return;
+    }
+
+    const nextWishlist = [...currentState.wishlist, product.id];
+    this.setWishlist(nextWishlist);
+    this.wishlistChanges$.next({
+      product,
+      isInWishlist: true,
+      wishlistCount: nextWishlist.length,
+    });
+  }
+
+  removeFromWishlist(product: Product): void {
+    const currentState = this.getState();
+    if (currentState.wishlist.indexOf(product.id) === -1) {
+      return;
+    }
+
+    const nextWishlist = currentState.wishlist.filter(
+      (wishlistProductId) => wishlistProductId !== product.id
+    );
+    this.setWishlist(nextWishlist);
+    this.wishlistChanges$.next({
+      product,
+      isInWishlist: false,
+      wishlistCount: nextWishlist.length,
+    });
+  }
+
+  toggleWishlist(product: Product): boolean {
+    const isInWishlist = this.isInWishlist(product.id);
+    if (isInWishlist) {
+      this.removeFromWishlist(product);
+      return false;
+    }
+
+    this.addToWishlist(product);
+    return true;
+  }
+
   // Load state from localStorage
   private loadFromStorage(): void {
     try {
@@ -206,6 +282,12 @@ export class GlobalStore {
 
       // Load cart
       this.dispatch({ type: "LOAD_CART", payload: parsedState?.cart || [] });
+
+      // Load wishlist
+      this.dispatch({
+        type: "SET_WISHLIST",
+        payload: parsedState?.wishlist || [],
+      });
 
       // Load user from new storage first, fallback to old storage
       let user = parsedState?.user || null;
@@ -226,6 +308,7 @@ export class GlobalStore {
         // Only persist important data, not transient states like loading/error
         const persistentState = {
           cart: state.cart,
+          wishlist: state.wishlist,
           user: state.user,
         };
         localStorage.setItem(this.storageKey, JSON.stringify(persistentState));

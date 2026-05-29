@@ -116,6 +116,54 @@ export const useCart = () => {
 };
 
 /**
+ * Vue composable for wishlist operations
+ */
+export const useWishlist = () => {
+  const { state } = useGlobalStore();
+
+  const wishlist = computed(() => state.value.wishlist);
+  const wishlistCount = computed(() => wishlist.value.length);
+  const loading = computed(() => state.value.loading);
+  const error = computed(() => state.value.error);
+
+  const isInWishlist = (productId: number) => {
+    return computed(() => wishlist.value.indexOf(productId) !== -1);
+  };
+
+  const toggleWishlist = (product: Product) => {
+    return globalStore.toggleWishlist(product);
+  };
+
+  const addToWishlist = (product: Product) => {
+    globalStore.addToWishlist(product);
+  };
+
+  const removeFromWishlist = (product: Product) => {
+    globalStore.removeFromWishlist(product);
+  };
+
+  const getWishlistItems = () => {
+    return computed(() => {
+      return wishlist.value
+        .map((productId) => state.value.products.find((product) => product.id === productId))
+        .filter((product): product is Product => Boolean(product));
+    });
+  };
+
+  return {
+    wishlist,
+    wishlistCount,
+    loading,
+    error,
+    isInWishlist,
+    toggleWishlist,
+    addToWishlist,
+    removeFromWishlist,
+    getWishlistItems,
+  };
+};
+
+/**
  * Vue composable for auth operations
  */
 export const useAuth = () => {

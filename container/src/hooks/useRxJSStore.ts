@@ -3,9 +3,10 @@ import {
   GlobalStore,
   GlobalState,
   GlobalAction,
+  WishlistChangeEvent,
   globalStore,
 } from "@microfrontend-ecommerce/shared";
-import { Product, User } from "@microfrontend-ecommerce/shared";
+import { CartItem, Product, User } from "@microfrontend-ecommerce/shared";
 
 /**
  * React hook to use RxJS global store in Container app
@@ -53,22 +54,16 @@ export const useCart = () => {
   const error = useGlobalSelector("error");
 
   // Get cart with full product details
-  const cartWithProducts = cart.map((item: { productId: any }) => {
-    const product = products.find((p: { id: any }) => p.id === item.productId);
+  const cartWithProducts = cart.map((item: CartItem) => {
+    const product = products.find((p: { id: number }) => p.id === item.productId);
     return { ...item, product };
-  });
+  }) as Array<CartItem & { product?: Product }>;
 
   // Calculate cart count and total
-  const cartCount = cart.reduce(
-    (sum: any, item: { quantity: any }) => sum + item.quantity,
-    0
-  );
-  const total = cartWithProducts.reduce(
-    (sum: number, item: { product: { price: any }; quantity: number }) => {
-      return sum + (item.product?.price || 0) * item.quantity;
-    },
-    0
-  );
+  const cartCount = cart.reduce((sum: number, item: CartItem) => sum + item.quantity, 0);
+  const total = cartWithProducts.reduce((sum: number, item) => {
+    return sum + (item.product?.price || 0) * item.quantity;
+  }, 0);
 
   const addToCart = useCallback(
     (productId: number, quantity: number, product: Product) => {
@@ -106,6 +101,65 @@ export const useCart = () => {
     updateQuantity,
     clearCart,
   };
+};
+
+/**
+ * Container-specific wishlist hook
+ */
+export const useWishlist = () => {
+  const wishlist = useGlobalSelector("wishlist");
+  const products = useGlobalSelector("products");
+  const loading = useGlobalSelector("loading");
+  const error = useGlobalSelector("error");
+
+  const wishlistCount = wishlist.length;
+
+  const wishlistItems = wishlist
+    .map((productId) => products.find((product) => product.id === productId))
+    .filter((product): product is Product => Boolean(product));
+
+  const isInWishlist = useCallback(
+    (productId: number) => wishlist.indexOf(productId) !== -1,
+    [wishlist]
+  );
+
+  const toggleWishlist = useCallback((product: Product) => {
+    return globalStore.toggleWishlist(product);
+  }, []);
+
+  const addToWishlist = useCallback((product: Product) => {
+    globalStore.addToWishlist(product);
+  }, []);
+
+  const removeFromWishlist = useCallback((product: Product) => {
+    globalStore.removeFromWishlist(product);
+  }, []);
+
+  return {
+    wishlist,
+    wishlistItems,
+    wishlistCount,
+    loading,
+    error,
+    isInWishlist,
+    toggleWishlist,
+    addToWishlist,
+    removeFromWishlist,
+  };
+};
+
+/**
+ * RxJS wishlist notification hook
+ */
+export const useWishlistNotifications = () => {
+  const [event, setEvent] = useState<WishlistChangeEvent | null>(null);
+
+  useEffect(() => {
+    const subscription = globalStore.getWishlistChanges$().subscribe(setEvent);
+    return () => subscription.unsubscribe();
+  }, []);
+
+  return event;
 };
 
 /**

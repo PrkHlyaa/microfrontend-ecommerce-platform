@@ -2,10 +2,26 @@
   <div class="p-4 cursor-pointer product-card" @click="goToProduct">
     <div class="relative">
       <img :src="product.image" :alt="product.title" class="product-image" @error="handleImageError" />
-      <div class="absolute top-2 right-2">
+      <div class="absolute top-2 right-2 flex items-center gap-2">
         <span class="px-2 py-1 text-xs font-medium text-gray-700 bg-white rounded-md shadow-sm">
           {{ product.category }}
         </span>
+        <button
+          type="button"
+          @click.stop="handleWishlistToggle"
+          :aria-pressed="productInWishlist"
+          :title="productInWishlist ? 'Remove from wishlist' : 'Add to wishlist'"
+          :class="[
+            'inline-flex items-center justify-center w-8 h-8 rounded-full border shadow-sm transition-colors',
+            productInWishlist
+              ? 'border-rose-200 bg-rose-50 text-rose-600'
+              : 'border-gray-200 bg-white text-gray-400 hover:border-rose-200 hover:text-rose-600'
+          ]"
+        >
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41 0.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.53L12 21.35z" />
+          </svg>
+        </button>
       </div>
     </div>
     <div class="mt-4 space-y-2">
@@ -69,18 +85,20 @@
 <script setup lang="ts">
 import { inject, ref, computed } from 'vue';
 import { Product } from '@microfrontend-ecommerce/shared';
-import { useCart } from '../composables/useRxJSStore';
+import { useCart, useWishlist } from '../composables/useRxJSStore';
 interface Props {
   product: Product;
 }
 const props = defineProps<Props>();
 const router = inject('router') as any;
 const { addToCart: addToRxJSCart, updateQuantity, isInCart, getProductQuantity } = useCart();
+const { toggleWishlist, isInWishlist } = useWishlist();
 const addingToCart = ref(false);
 
 // Cart state for this product
 const productInCart = computed(() => isInCart(props.product.id).value);
 const productQuantity = computed(() => getProductQuantity(props.product.id).value);
+const productInWishlist = computed(() => isInWishlist(props.product.id).value);
 // Router and product validation (keep minimal logging)
 if (process.env.NODE_ENV === 'development') {
 }
@@ -122,6 +140,10 @@ const addToCart = () => {
   setTimeout(() => {
     addingToCart.value = false;
   }, 1500);
+};
+
+const handleWishlistToggle = () => {
+  toggleWishlist(props.product);
 };
 
 const incrementQuantity = () => {

@@ -4,6 +4,7 @@ import { AppProvider } from './context/AppContextRxJS';
 
 const showDebugBoxes = false; // Set to false to hide all debug boxes
 import Header from './components/Header';
+import WishlistToast from './components/WishlistToast';
 import MicrofrontendWrapper from './components/MicrofrontendWrapper';
 import RemoteProductsApp from './components/RemoteProductsApp';
 import RemoteCartApp from './components/RemoteCartApp';
@@ -13,6 +14,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 // import SimpleAddToCartTest from './components/SimpleAddToCartTest';
 // RxJS Test Panel removed as requested
 import Home from './pages/Home';
+import Wishlist from './pages/Wishlist';
 
 function App() {
   return (
@@ -20,11 +22,15 @@ function App() {
       <Router>
         <div className="min-h-screen bg-gray-50">
           <Header />
+          <WishlistToast />
           
           <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <Routes>
               {/* Home route */}
               <Route path="/" element={<Home />} />
+
+              {/* Wishlist page */}
+              <Route path="/wishlist" element={<Wishlist />} />
               
               {/* Products microfrontend */}
               <Route
